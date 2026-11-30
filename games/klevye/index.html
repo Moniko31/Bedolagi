@@ -2103,7 +2103,7 @@ function addXP(n){
     stock.energy++; stock.snus++; updateBait();
     const tip = rodTip();
     floaters.push({x:tip.x, y:tip.y+40, txt:`УРОВЕНЬ ${prof.lvl}!`, col:'#ffd23f', life:2});
-    burst(cab.x, cableAt(cab.x)+30, '#ffd23f', 40);
+    burst(W/2, H*.45, '#ffd23f', 40);
     const L = look();
     const msg = lookIndex() > before
       ? `<span class="tag" style="background:#ff4fa3">Новый образ</span>${L.name}: ${L.desc}`
@@ -2815,10 +2815,12 @@ if(document.fonts) document.fonts.ready.then(() => { buildWorld(); drawPreview('
 let last = performance.now();
 function frame(now){
   const dt = Math.min(.05,(now-last)/1000); last = now;
-  if(state !== 'pause') update(dt);
-  if(state==='play') hud();
-  render();
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame);           // schedule first, so one bad frame can never stop the game
+  try{
+    if(state !== 'pause') update(dt);
+    if(state==='play') hud();
+    render();
+  }catch(err){ console.error(err); }
 }
 requestAnimationFrame(frame);
 
