@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Клёвые</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&family=Nunito:wght@600;800;900&display=swap">
+<style>
+:root{
+  --ink:#1d1630; --paper:#fff8ec; --pink:#ff4fa3; --teal:#19c3b3; --sun:#ffd23f; --dusk:#2b1f4a;
+  --display:'Rubik Mono One','Arial Black',sans-serif; --body:'Nunito',system-ui,sans-serif;
+  color-scheme:light;
+}
+[hidden]{display:none!important}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#7fd3e8;font-family:var(--body);color:var(--ink);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+.hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:16px;right:16px;display:flex;gap:8px;pointer-events:none;flex-wrap:wrap}
+.pill{background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:4px 12px;font-weight:900;font-size:16px;box-shadow:3px 3px 0 var(--ink);font-variant-numeric:tabular-nums}
+.pill small{font-weight:800;font-size:11px;opacity:.6;margin-right:6px;text-transform:uppercase;letter-spacing:.04em}
+.pill.warn{background:#ffb3b3}
+.toast{position:fixed;left:50%;top:64px;transform:translate(-50%,-20px);opacity:0;transition:.25s;background:var(--paper);border:3px solid var(--ink);border-radius:16px;padding:8px 14px;box-shadow:4px 4px 0 var(--ink);font-weight:800;font-size:15px;pointer-events:none;max-width:calc(100vw - 32px);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast b{color:var(--pink)}
+.toast.bad b{color:#c0392b}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:rgba(29,22,48,.45);overflow-y:auto}
+.card{background:var(--paper);border:4px solid var(--ink);border-radius:22px;box-shadow:8px 8px 0 var(--ink);padding:22px 20px;max-width:420px;width:100%;text-align:center}
+h1{font-family:var(--display);font-size:clamp(34px,10vw,52px);margin:0 0 4px;line-height:1;color:var(--pink);text-shadow:3px 3px 0 var(--ink);letter-spacing:-.02em}
+h2{font-family:var(--display);font-size:24px;margin:0 0 8px}
+.sub{font-weight:800;margin:0 0 14px}
+.how{text-align:left;font-weight:600;font-size:14px;margin:0 0 16px;padding-left:20px;line-height:1.45}
+.btn{font:900 18px var(--body);background:var(--sun);color:var(--ink);border:3px solid var(--ink);border-radius:14px;padding:12px 26px;box-shadow:4px 4px 0 var(--ink);cursor:pointer}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.big{font-family:var(--display);font-size:44px;margin:4px 0}
+.album{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 18px}
+.sw{border:3px solid var(--ink);border-radius:12px;padding:6px 2px 4px;font-size:11px;font-weight:800;background:#fff}
+.sw i{display:block;width:26px;height:26px;border-radius:50%;margin:0 auto 4px;border:2px solid var(--ink)}
+.sw.no{opacity:.35}
+.albhead{font-weight:900;margin-top:6px;text-align:left}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud" id="hud" hidden>
+  <div class="pill"><small>очки</small><span id="score">0</span></div>
+  <div class="pill" id="timePill"><small>время</small><span id="time">90</span></div>
+  <div class="pill"><small>улов</small><span id="count">0</span></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<div class="overlay" id="start">
+  <div class="card">
+    <h1>Клёвые</h1>
+    <p class="sub">Рыбалка, где клюют неформалки</p>
+    <ul class="how">
+      <li>Двигай лодку мышкой, пальцем или стрелками.</li>
+      <li>Зажми кнопку, палец или пробел, чтобы опустить крючок. Отпустишь — он пойдёт вверх.</li>
+      <li>Чем глубже плывёт девчонка, тем больше очков. Радужные волосы попадаются редко и стоят втрое дороже.</li>
+      <li>Сапоги и банки отнимают очки, часы прибавляют 10 секунд.</li>
+      <li>Собери в альбом все 8 цветов волос.</li>
+    </ul>
+    <button class="btn" id="play">Закинуть удочку</button>
+  </div>
+</div>
+
+<div class="overlay" id="end" hidden>
+  <div class="card">
+    <h2>Время вышло</h2>
+    <div class="big" id="final">0</div>
+    <p class="sub" id="best"></p>
+    <div class="albhead">Альбом цветов</div>
+    <div class="album" id="album"></div>
+    <button class="btn" id="again">Ещё разок</button>
+  </div>
+</div>
+
+<script>
+(() => {
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, waterY = 0;
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  waterY = Math.max(130, H * 0.26);
+}
+window.addEventListener('resize', resize); resize();
+
+/* ---------- data ---------- */
+const HAIR = [
+  {id:'pink',   n:'розовые',     c:'#ff4fa3'},
+  {id:'blue',   n:'синие',       c:'#3b6cff'},
+  {id:'green',  n:'кислотные',   c:'#7be22b'},
+  {id:'purple', n:'фиолетовые',  c:'#9b4dff'},
+  {id:'red',    n:'алые',        c:'#ff3b30'},
+  {id:'teal',   n:'бирюзовые',   c:'#14d2c4'},
+  {id:'white',  n:'платиновые',  c:'#f2f0ff'},
+  {id:'rainbow',n:'радужные',    c:null, rare:true},
+];
+const STYLES = [
+  {id:'mohawk',  n:'ирокез'},
+  {id:'bob',     n:'готичное каре'},
+  {id:'pigtails',n:'хвостики'},
+  {id:'buns',    n:'пучки-рожки'},
+  {id:'long',    n:'длинные волны'},
+  {id:'undercut',n:'андеркат'},
+  {id:'pixie',   n:'колючий пикси'},
+];
+const NAMES = ['Ника','Лиса','Ася','Мира','Ева','Вика','Зоя','Яра','Кира','Тая','Рина','Соня','Алиса','Майя','Дана','Ксю'];
+const SKIN = ['#f9dcc4','#f1c3a0','#d9a07a','#b47750','#8a5636'];
+const TAIL = ['#2b1f4a','#1f3a4a','#3a1f3a','#1e1e2a','#14463f','#4a1f2a'];
+const SHIRT = ['#1d1630','#2a2a2a','#3c1450','#142c3c'];
+const rnd = (a,b) => a + Math.random()*(b-a);
+const pick = a => a[Math.floor(Math.random()*a.length)];
+
+/* ---------- state ---------- */
+let state = 'menu', score = 0, timeLeft = 90, caughtCount = 0, album = {};
+let swimmers = [], bubbles = [], floaters = [], t = 0;
+const boat = {x:0, tx:0, vx:0};
+const hook = {d:40, caught:null};
+let holding = false, keyDir = 0;
+let best = 0; try { best = +localStorage.getItem('klevye-best') || 0; } catch(e){}
+
+/* ---------- audio ---------- */
+let ac = null;
+function beep(f1, f2, dur, type='sine', vol=.12){
+  try{
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f1, ac.currentTime);
+    o.frequency.exponentialRampToValueAtTime(f2, ac.currentTime + dur);
+    g.gain.setValueAtTime(vol, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur);
+    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+  }catch(e){}
+}
+
+/* ---------- spawning ---------- */
+function spawnGirl(anyX){
+  const hair = Math.random() < .08 ? HAIR[7] : pick(HAIR.slice(0,7));
+  const minY = waterY + 70, maxY = H - 50;
+  const y = rnd(minY, maxY);
+  const depth = (y - minY) / Math.max(1, maxY - minY);
+  const dir = Math.random() < .5 ? 1 : -1;
+  const s = Math.max(.85, Math.min(1.6, W/620)) * rnd(.9,1.05);
+  return {
+    kind:'girl', hair, style:pick(STYLES), name:pick(NAMES),
+    skin:pick(SKIN), tail:pick(TAIL), shirt:pick(SHIRT), lips:pick(['#4a1030','#1d1630','#7a1f5c']),
+    pierce:Math.floor(Math.random()*3), x: anyX ? rnd(0,W) : (dir>0 ? -80 : W+80), y, baseY:y, dir, s,
+    speed: rnd(45,80) * (1 + depth*.9), depth, phase:rnd(0,6.28), pts: Math.round((12 + depth*38) * (hair.rare?3:1))
+  };
+}
+function spawnJunk(){
+  const r = Math.random();
+  const kind = r < .3 ? 'clock' : r < .65 ? 'boot' : 'can';
+  const dir = Math.random() < .5 ? 1 : -1;
+  const y = rnd(waterY + 90, H - 40);
+  return {kind, x: dir>0 ? -40 : W+40, y, baseY:y, dir, s:1, speed:rnd(30,55), phase:rnd(0,6.28), rot:rnd(0,6)};
+}
+function populate(){
+  swimmers = [];
+  const n = Math.max(4, Math.min(7, Math.round(W*H/120000)));
+  for(let i=0;i<n;i++) swimmers.push(spawnGirl(true));
+}
+
+/* ---------- input ---------- */
+cv.addEventListener('pointerdown', e => { boat.tx = e.clientX; holding = true; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => { if(e.pointerType === 'mouse' || holding) boat.tx = e.clientX; });
+const up = () => holding = false;
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+window.addEventListener('keydown', e => {
+  if(e.code==='ArrowLeft'||e.code==='KeyA') keyDir = -1;
+  if(e.code==='ArrowRight'||e.code==='KeyD') keyDir = 1;
+  if(e.code==='Space'||e.code==='ArrowDown'||e.code==='KeyS'){ holding = true; e.preventDefault(); }
+});
+window.addEventListener('keyup', e => {
+  if((e.code==='ArrowLeft'||e.code==='KeyA') && keyDir<0) keyDir = 0;
+  if((e.code==='ArrowRight'||e.code==='KeyD') && keyDir>0) keyDir = 0;
+  if(e.code==='Space'||e.code==='ArrowDown'||e.code==='KeyS') holding = false;
+});
+
+/* ---------- UI ---------- */
+const $ = id => document.getElementById(id);
+let toastTimer = 0;
+function toast(html, bad){
+  const el = $('toast'); el.innerHTML = html; el.classList.toggle('bad', !!bad);
+  el.classList.add('show'); clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+function hud(){
+  $('score').textContent = score; $('count').textContent = caughtCount;
+  $('time').textContent = Math.ceil(timeLeft);
+  $('timePill').classList.toggle('warn', timeLeft < 10);
+}
+function startGame(){
+  score = 0; timeLeft = 90; caughtCount = 0; album = {};
+  hook.d = 40; hook.caught = null; boat.x = boat.tx = W/2;
+  populate(); state = 'play';
+  $('start').hidden = true; $('end').hidden = true; $('hud').hidden = false; hud();
+  beep(300, 600, .15, 'triangle');
+}
+function endGame(){
+  state = 'end'; holding = false;
+  if(score > best){ best = score; try{ localStorage.setItem('klevye-best', best); }catch(e){} }
+  $('final').textContent = score;
+  $('best').textContent = score >= best && score > 0 ? 'Новый рекорд!' : 'Рекорд: ' + best;
+  $('album').innerHTML = HAIR.map(h => {
+    const bg = h.c || 'conic-gradient(#ff3b30,#ffd23f,#7be22b,#14d2c4,#3b6cff,#9b4dff,#ff4fa3,#ff3b30)';
+    const n = album[h.id] || 0;
+    return `<div class="sw ${n?'':'no'}"><i style="background:${bg}"></i>${h.n}<br>${n ? '×'+n : '—'}</div>`;
+  }).join('');
+  $('end').hidden = false; $('hud').hidden = true;
+  beep(500, 200, .4, 'triangle');
+}
+$('play').onclick = startGame; $('again').onclick = startGame;
+
+/* ---------- update ---------- */
+function rodTip(){ return {x: boat.x + 46, y: waterY - 58}; }
+function hookPos(){ const tip = rodTip(); return {x: tip.x, y: waterY - 20 + hook.d}; }
+
+function update(dt){
+  t += dt;
+  // boat
+  boat.tx = Math.max(60, Math.min(W-90, boat.tx + keyDir*420*dt));
+  boat.x += (boat.tx - boat.x) * Math.min(1, dt*3.5);
+
+  if(state === 'play'){
+    timeLeft -= dt;
+    if(timeLeft <= 0){ timeLeft = 0; hud(); endGame(); }
+  }
+
+  // hook
+  const maxD = H - waterY - 10;
+  if(hook.caught){
+    hook.d -= 230*dt;
+  } else if(holding && state === 'play'){
+    hook.d += 260*dt;
+  } else {
+    hook.d -= 340*dt;
+  }
+  hook.d = Math.max(40, Math.min(maxD, hook.d));
+  const hp = hookPos();
+
+  if(hook.caught && hook.d <= 40){
+    land(hook.caught); hook.caught = null;
+  }
+
+  // swimmers
+  for(const f of swimmers){
+    if(f === hook.caught) continue;
+    f.x += f.dir * f.speed * dt;
+    f.y = f.baseY + Math.sin(t*1.6 + f.phase) * 8;
+    if(f.rot !== undefined) f.rot += dt*.8;
+    if(state === 'play' && !hook.caught && hook.d > 60){
+      const hx = f.kind==='girl' ? f.x + f.dir*34*f.s : f.x;
+      const hy = f.kind==='girl' ? f.y - 4*f.s : f.y;
+      if(Math.hypot(hx-hp.x, hy-hp.y) < 26*f.s){
+        hook.caught = f; beep(700, 1100, .12, 'square', .06);
+      }
+    }
+  }
+  swimmers = swimmers.filter(f => f === hook.caught || (f.x > -140 && f.x < W+140));
+  const girls = swimmers.filter(f => f.kind==='girl').length;
+  const want = Math.max(4, Math.min(7, Math.round(W*H/120000)));
+  if(girls < want && Math.random() < dt*1.2) swimmers.push(spawnGirl(false));
+  if(swimmers.length - girls < 2 && Math.random() < dt*.25) swimmers.push(spawnJunk());
+
+  // bubbles
+  if(Math.random() < dt*6) bubbles.push({x:rnd(0,W), y:H+10, r:rnd(2,6), v:rnd(30,70)});
+  for(const b of bubbles){ b.y -= b.v*dt; b.x += Math.sin(t*2+b.y*.05)*.3; }
+  bubbles = bubbles.filter(b => b.y > waterY);
+
+  floaters = floaters.filter(p => (p.life -= dt) > 0);
+  for(const p of floaters) p.y -= 40*dt;
+}
+
+function land(f){
+  swimmers = swimmers.filter(s => s !== f);
+  const tip = rodTip();
+  if(f.kind === 'girl'){
+    score += f.pts; caughtCount++;
+    album[f.hair.id] = (album[f.hair.id]||0) + 1;
+    const first = album[f.hair.id] === 1 ? ' · новый цвет!' : '';
+    toast(`${f.name}: ${f.hair.n} ${f.style.n} <b>+${f.pts}</b>${first}`);
+    floaters.push({x:tip.x, y:tip.y-10, txt:'+'+f.pts, col:'#ff4fa3', life:1.2});
+    beep(520, 1040, .25, 'triangle');
+    if(f.hair.rare) setTimeout(()=>beep(780, 1560, .3, 'triangle'), 120);
+  } else if(f.kind === 'clock'){
+    timeLeft += 10; toast('Часы! <b>+10 секунд</b>');
+    floaters.push({x:tip.x, y:tip.y-10, txt:'+10с', col:'#19c3b3', life:1.2});
+    beep(600, 900, .2, 'sine');
+  } else {
+    score = Math.max(0, score - 15);
+    toast(f.kind==='boot' ? 'Старый сапог <b>−15</b>' : 'Ржавая банка <b>−15</b>', true);
+    floaters.push({x:tip.x, y:tip.y-10, txt:'−15', col:'#c0392b', life:1.2});
+    beep(220, 110, .3, 'sawtooth', .07);
+  }
+  hud();
+}
+
+/* ---------- drawing: scene ---------- */
+function drawScene(){
+  // sky
+  let g = ctx.createLinearGradient(0,0,0,waterY);
+  g.addColorStop(0,'#ffb4c8'); g.addColorStop(1,'#ffe6a8');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,waterY);
+  // sun
+  ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(W*.82, waterY*.42, Math.min(46, waterY*.22), 0, 7); ctx.fill();
+  // hills
+  ctx.fillStyle = '#c46aa0';
+  ctx.beginPath(); ctx.moveTo(0,waterY);
+  for(let x=0;x<=W;x+=20) ctx.lineTo(x, waterY - 26 - Math.sin(x*.008)*18 - Math.sin(x*.021)*8);
+  ctx.lineTo(W,waterY); ctx.fill();
+  ctx.fillStyle = '#8f4a8a';
+  ctx.beginPath(); ctx.moveTo(0,waterY);
+  for(let x=0;x<=W;x+=20) ctx.lineTo(x, waterY - 10 - Math.sin(x*.013+2)*10);
+  ctx.lineTo(W,waterY); ctx.fill();
+  // water
+  g = ctx.createLinearGradient(0,waterY,0,H);
+  g.addColorStop(0,'#46c9d6'); g.addColorStop(.5,'#1f7fa8'); g.addColorStop(1,'#163a6b');
+  ctx.fillStyle = g; ctx.fillRect(0,waterY,W,H-waterY);
+  // light rays
+  ctx.save(); ctx.globalAlpha = .07; ctx.fillStyle = '#fff';
+  for(let i=0;i<5;i++){
+    const x = (i/5)*W + Math.sin(t*.3+i)*30;
+    ctx.beginPath(); ctx.moveTo(x,waterY); ctx.lineTo(x+60,waterY); ctx.lineTo(x+160,H); ctx.lineTo(x+60,H); ctx.fill();
+  }
+  ctx.restore();
+  // depth marks
+  ctx.save(); ctx.fillStyle='rgba(255,255,255,.18)'; ctx.font='800 11px Nunito, sans-serif';
+  ctx.fillText('мелко — дёшево', 10, waterY+86); ctx.fillText('глубже — дороже', 10, H-60); ctx.restore();
+  // sand + weeds
+  ctx.fillStyle = '#d9b27a';
+  ctx.beginPath(); ctx.moveTo(0,H);
+  for(let x=0;x<=W;x+=24) ctx.lineTo(x, H-14-Math.sin(x*.03)*5);
+  ctx.lineTo(W,H); ctx.fill();
+  for(let i=0;i<Math.ceil(W/90);i++){
+    const bx = i*90 + 30 + (i%3)*17, h = 50 + (i%4)*18;
+    ctx.strokeStyle = i%2 ? '#2f9e6a' : '#3cb878'; ctx.lineWidth = 6; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(bx, H-12);
+    for(let k=1;k<=6;k++) ctx.lineTo(bx + Math.sin(t*1.3 + k*.7 + i)*6*k/6, H-12 - h*k/6);
+    ctx.stroke();
+  }
+  // bubbles
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5;
+  for(const b of bubbles){ ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,7); ctx.stroke(); }
+}
+function drawSurface(){
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.beginPath(); ctx.moveTo(0,waterY);
+  for(let x=0;x<=W;x+=10) ctx.lineTo(x, waterY + Math.sin(x*.04 + t*2.4)*2.5);
+  ctx.lineTo(W,waterY+5); ctx.lineTo(0,waterY+5); ctx.fill();
+}
+
+function drawBoat(){
+  const x = boat.x, y = waterY + Math.sin(t*2)*2;
+  const tip = rodTip();
+  ctx.save();
+  ctx.lineJoin='round'; ctx.lineCap='round';
+  // fisher: a cat in a bucket hat
+  ctx.fillStyle = '#ff8a3d'; ctx.strokeStyle = '#1d1630'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(x-6, y-30, 16, 20, 0, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x-6, y-58, 14, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x-18,y-66); ctx.lineTo(x-16,y-80); ctx.lineTo(x-8,y-70); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+4,y-70); ctx.lineTo(x+6,y-80); ctx.lineTo(x+8,y-66); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#19c3b3';
+  ctx.beginPath(); ctx.moveTo(x-24,y-66); ctx.quadraticCurveTo(x-6,y-90,x+12,y-66); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#1d1630';
+  ctx.beginPath(); ctx.arc(x-1,y-58,2,0,7); ctx.arc(x-11,y-58,2,0,7); ctx.fill();
+  // rod
+  ctx.strokeStyle = '#5b3a1e'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(x+4, y-28); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+  // hull
+  ctx.fillStyle = '#ff4fa3'; ctx.strokeStyle = '#1d1630'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x-58, y-20); ctx.lineTo(x+48, y-20); ctx.quadraticCurveTo(x+40, y+8, x+20, y+10);
+  ctx.lineTo(x-40, y+10); ctx.quadraticCurveTo(x-56, y+6, x-58, y-20); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffd23f'; ctx.fillRect(x-50, y-14, 92, 5);
+  ctx.restore();
+}
+
+function drawLine(){
+  const tip = rodTip(), hp = hookPos();
+  ctx.strokeStyle = 'rgba(29,22,48,.8)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(tip.x, tip.y); ctx.lineTo(hp.x, hp.y); ctx.stroke();
+  // bobber
+  ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(hp.x, Math.min(hp.y, waterY-2) , 5, 0, 7); ctx.fill();
+  // hook
+  ctx.strokeStyle = '#d7dbe6'; ctx.lineWidth = 3; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(hp.x, hp.y-4); ctx.lineTo(hp.x, hp.y+6); ctx.arc(hp.x-5, hp.y+6, 5, 0, Math.PI*.9); ctx.stroke();
+}
+
+/* ---------- drawing: girls ---------- */
+function hairFill(h){
+  if(!h.rare) return h.c;
+  const g = ctx.createLinearGradient(-40,-30,40,10);
+  ['#ff3b30','#ffd23f','#7be22b','#14d2c4','#3b6cff','#9b4dff','#ff4fa3'].forEach((c,i,a)=>g.addColorStop(i/(a.length-1), c));
+  return g;
+}
+function shade(hex, k){
+  const n = parseInt(hex.slice(1),16);
+  const f = v => Math.max(0,Math.min(255,Math.round(v*k)));
+  return `rgb(${f(n>>16)},${f((n>>8)&255)},${f(n&255)})`;
+}
+
+function drawGirl(g, hooked){
+  const sw = Math.sin(t*(hooked?14:6) + g.phase);
+  ctx.save();
+  ctx.translate(g.x, g.y);
+  if(hooked){
+    // hanging from the hook: hand on the hook, body below
+    ctx.rotate(-g.dir*Math.PI/2 * .85 + sw*.08);
+  }
+  ctx.scale(g.dir*g.s, g.s);
+  ctx.lineJoin='round'; ctx.lineCap='round';
+  const OUT = '#1d1630', hf = hairFill(g.hair);
+  const hx = 24, hy = -12, hr = 13;
+
+  // long hair flows behind
+  ctx.fillStyle = hf; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5;
+  if(g.style.id === 'long'){
+    ctx.beginPath(); ctx.moveTo(hx-4, hy-12);
+    ctx.bezierCurveTo(hx-30, hy-14+sw*3, hx-34, hy+6, hx-44, hy+4+sw*5);
+    ctx.bezierCurveTo(hx-30, hy+16, hx-16, hy+10, hx-2, hy+8);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  if(g.style.id === 'pigtails'){
+    for(const oy of [-8, 6]){
+      ctx.beginPath(); ctx.moveTo(hx-10, hy+oy-4);
+      ctx.quadraticCurveTo(hx-28, hy+oy-6+sw*4, hx-36, hy+oy+2+sw*5);
+      ctx.quadraticCurveTo(hx-24, hy+oy+6, hx-10, hy+oy+4);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
+
+  // tail
+  ctx.fillStyle = g.tail;
+  ctx.beginPath();
+  ctx.moveTo(-6,-9);
+  ctx.quadraticCurveTo(-30,-10+sw*3, -48, -2+sw*6);
+  ctx.lineTo(-48, 2+sw*6);
+  ctx.quadraticCurveTo(-30, 10+sw*3, -6, 9);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  // fin
+  ctx.fillStyle = g.hair.rare ? '#9b4dff' : g.hair.c;
+  ctx.beginPath(); ctx.moveTo(-46, sw*6);
+  ctx.quadraticCurveTo(-60, -14+sw*8, -68, -12+sw*9);
+  ctx.quadraticCurveTo(-60, sw*7, -68, 12+sw*5);
+  ctx.quadraticCurveTo(-60, 12+sw*5, -46, sw*6);
+  ctx.fill(); ctx.stroke();
+  // scale stripes
+  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1.5;
+  for(let i=0;i<3;i++){ const sx=-16-i*10; ctx.beginPath(); ctx.arc(sx, sw*2*(i/3), 6, -1, 1); ctx.stroke(); }
+  // studded belt
+  ctx.fillStyle = '#222'; ctx.strokeStyle = OUT; ctx.lineWidth = 2;
+  ctx.fillRect(-8,-10,5,20); ctx.strokeRect(-8,-10,5,20);
+  ctx.fillStyle = '#d7dbe6';
+  for(const by of [-6,0,6]){ ctx.beginPath(); ctx.arc(-5.5,by,1.3,0,7); ctx.fill(); }
+
+  // torso: band tee
+  ctx.fillStyle = g.shirt; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.roundRect(-4,-11,20,22,7); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = g.hair.rare ? '#ffd23f' : g.hair.c; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(1,-1); ctx.lineTo(4,-5); ctx.lineTo(7,1); ctx.lineTo(10,-5); ctx.lineTo(12,0); ctx.stroke();
+
+  // arm reaching forward (paddling)
+  const reach = hooked ? 0 : sw*4;
+  ctx.strokeStyle = OUT; ctx.lineWidth = 6.5;
+  ctx.beginPath(); ctx.moveTo(12,-2); ctx.lineTo(30+reach, 6-reach*.5); ctx.stroke();
+  ctx.strokeStyle = g.skin; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(12,-2); ctx.lineTo(30+reach, 6-reach*.5); ctx.stroke();
+  ctx.fillStyle = g.shirt; ctx.beginPath(); ctx.arc(13,-2,4.5,0,7); ctx.fill();
+
+  // head
+  ctx.fillStyle = g.skin; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(hx,hy,hr,0,7); ctx.fill(); ctx.stroke();
+
+  // hair on top
+  ctx.fillStyle = hf; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5;
+  drawHairTop(g, hx, hy, hr, sw);
+
+  // face
+  ctx.fillStyle = OUT; ctx.strokeStyle = OUT; ctx.lineWidth = 1.6;
+  for(const ex of [hx+1, hx+8]){
+    ctx.beginPath(); ctx.ellipse(ex, hy-1, 2, 2.6, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(ex+1.5, hy-2.5); ctx.lineTo(ex+4, hy-5); ctx.stroke(); // eyeliner wing
+  }
+  ctx.fillStyle = 'rgba(255,90,140,.35)';
+  ctx.beginPath(); ctx.arc(hx-2, hy+4, 3, 0, 7); ctx.fill();
+  ctx.strokeStyle = g.lips; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(hx+6, hy+5, 3, .2, Math.PI-.2); ctx.stroke();
+  // piercings
+  ctx.fillStyle = '#e6e9f2'; ctx.strokeStyle = '#e6e9f2'; ctx.lineWidth = 1.4;
+  if(g.pierce === 0){ ctx.beginPath(); ctx.arc(hx+12.5, hy+2, 1.4, 0, 7); ctx.fill(); }
+  if(g.pierce === 1){ ctx.beginPath(); ctx.arc(hx+6, hy+9, 2.2, 0, Math.PI); ctx.stroke(); }
+  if(g.pierce === 2){ ctx.beginPath(); ctx.arc(hx+10, hy-7, 1.2, 0, 7); ctx.arc(hx+7, hy-7.5, 1.2, 0, 7); ctx.fill(); }
+  // ear studs
+  ctx.beginPath(); ctx.arc(hx-7, hy+3, 1.3, 0, 7); ctx.arc(hx-8, hy+6, 1.3, 0, 7); ctx.fill();
+
+  ctx.restore();
+}
+
+function drawHairTop(g, hx, hy, hr, sw){
+  const st = g.style.id;
+  const cap = (extra=0) => {
+    ctx.beginPath();
+    ctx.arc(hx, hy, hr+1.5, Math.PI*1.02, Math.PI*1.98);
+    ctx.quadraticCurveTo(hx+6, hy-6-extra, hx-2, hy-5);
+    ctx.quadraticCurveTo(hx-10, hy-3, hx-hr-1, hy+3);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  };
+  if(st === 'mohawk'){
+    ctx.save(); ctx.fillStyle = shade(g.skin.length===7?g.skin:'#c08a66', .85);
+    ctx.beginPath(); ctx.arc(hx, hy, hr, Math.PI*1.05, Math.PI*1.95); ctx.closePath(); ctx.fill(); ctx.restore();
+    ctx.beginPath();
+    const n = 5;
+    for(let i=0;i<=n;i++){
+      const a = Math.PI*1.1 + (Math.PI*.8)*(i/n);
+      const r = i%1===0 ? hr : hr;
+      const bx = hx + Math.cos(a)*r, by = hy + Math.sin(a)*r;
+      const ox = hx + Math.cos(a)*(hr+13) - 3, oy = hy + Math.sin(a)*(hr+13);
+      if(i===0) ctx.moveTo(bx,by);
+      if(i<n){
+        const a2 = Math.PI*1.1 + (Math.PI*.8)*((i+1)/n);
+        ctx.lineTo(ox + Math.cos(a2)*2, oy);
+        ctx.lineTo(hx + Math.cos(a2)*hr, hy + Math.sin(a2)*hr);
+      }
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if(st === 'bob'){
+    ctx.beginPath();
+    ctx.moveTo(hx-hr-2, hy+10);
+    ctx.lineTo(hx-hr-2, hy-2);
+    ctx.arc(hx, hy, hr+2, Math.PI, Math.PI*2);
+    ctx.lineTo(hx+hr+2, hy-4);
+    ctx.lineTo(hx-3, hy-4);     // straight fringe
+    ctx.lineTo(hx-5, hy+10);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if(st === 'pigtails'){
+    cap(2);
+    ctx.fillStyle = '#ffd23f';
+    ctx.beginPath(); ctx.arc(hx-11, hy-6, 2.5, 0, 7); ctx.arc(hx-11, hy+6, 2.5, 0, 7); ctx.fill();
+  } else if(st === 'buns'){
+    for(const bx of [hx-8, hx+6]){
+      ctx.beginPath(); ctx.arc(bx, hy-hr-3, 6.5, 0, 7); ctx.fill(); ctx.stroke();
+    }
+    cap(3);
+  } else if(st === 'long'){
+    cap(4);
+  } else if(st === 'undercut'){
+    ctx.beginPath();
+    ctx.moveTo(hx-hr+2, hy-4);
+    ctx.quadraticCurveTo(hx-6, hy-hr-12, hx+8, hy-hr-6);
+    ctx.quadraticCurveTo(hx+20, hy-hr+2, hx+15, hy+2+sw);
+    ctx.quadraticCurveTo(hx+10, hy-6, hx+2, hy-6);
+    ctx.quadraticCurveTo(hx-4, hy-6, hx-hr+2, hy-4);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if(st === 'pixie'){
+    ctx.beginPath();
+    ctx.moveTo(hx-hr-1, hy+2);
+    const pts = 7;
+    for(let i=0;i<=pts;i++){
+      const a = Math.PI*1.0 + Math.PI*(i/pts);
+      const r = hr + (i%2 ? 7 : 2);
+      ctx.lineTo(hx + Math.cos(a)*r, hy + Math.sin(a)*r);
+    }
+    ctx.lineTo(hx+hr, hy-4);
+    ctx.lineTo(hx+8, hy-3); ctx.lineTo(hx+4, hy-6); ctx.lineTo(hx, hy-3); ctx.lineTo(hx-6, hy-5);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+}
+
+/* ---------- drawing: junk ---------- */
+function drawJunk(j, hooked){
+  ctx.save(); ctx.translate(j.x, j.y); ctx.rotate(hooked ? .3 : Math.sin(j.rot)*.4);
+  ctx.strokeStyle = '#1d1630'; ctx.lineWidth = 2.5; ctx.lineJoin='round';
+  if(j.kind === 'boot'){
+    ctx.fillStyle = '#7a5230';
+    ctx.beginPath(); ctx.moveTo(-8,-18); ctx.lineTo(6,-18); ctx.lineTo(6,4); ctx.lineTo(20,6); ctx.lineTo(20,14); ctx.lineTo(-10,14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#4b321d'; ctx.fillRect(-10,10,30,4);
+  } else if(j.kind === 'can'){
+    ctx.fillStyle = '#9aa3b5';
+    ctx.beginPath(); ctx.roundRect(-9,-14,18,28,3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c0392b'; ctx.fillRect(-9,-5,18,9); ctx.strokeRect(-9,-5,18,9);
+  } else {
+    ctx.fillStyle = '#fff8ec';
+    ctx.beginPath(); ctx.arc(0,0,14,0,7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#19c3b3'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0,0,17,0,7); ctx.stroke();
+    ctx.strokeStyle = '#1d1630'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-9); ctx.moveTo(0,0); ctx.lineTo(Math.cos(t*3)*7, Math.sin(t*3)*7); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawFloaters(){
+  ctx.save(); ctx.textAlign = 'center'; ctx.font = '900 22px Nunito, sans-serif';
+  for(const p of floaters){
+    ctx.globalAlpha = Math.min(1, p.life*1.5);
+    ctx.lineWidth = 4; ctx.strokeStyle = '#1d1630'; ctx.strokeText(p.txt, p.x, p.y);
+    ctx.fillStyle = p.col; ctx.fillText(p.txt, p.x, p.y);
+  }
+  ctx.restore();
+}
+
+/* ---------- loop ---------- */
+function render(){
+  drawScene();
+  for(const f of swimmers){
+    if(f === hook.caught) continue;
+    f.kind === 'girl' ? drawGirl(f, false) : drawJunk(f, false);
+  }
+  drawLine();
+  if(hook.caught){
+    const hp = hookPos(), f = hook.caught;
+    if(f.kind === 'girl'){
+      // place so her hand sits on the hook
+      f.x = hp.x; f.y = hp.y + 34*f.s; drawGirl(f, true);
+    } else { f.x = hp.x; f.y = hp.y + 16; drawJunk(f, true); }
+  }
+  drawSurface();
+  drawBoat();
+  drawFloaters();
+}
+
+if(!CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h){ this.rect(x,y,w,h); };
+}
+
+boat.x = boat.tx = W/2; populate();
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(.05, (now-last)/1000); last = now;
+  update(dt);
+  if(state === 'play') hud();
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
