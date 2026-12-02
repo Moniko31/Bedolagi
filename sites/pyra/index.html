@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PYRA Launch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;700;900&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a launch poster, loud and hot
+   IDEA a kiln: every transaction feeds the fire, supply burns down
+   PICTURE live procedural smoke field behind the name, LED dot-matrix countdown
+   COLOUR char black #0b0706, ember #ff4a1c, flame #ffb347, ash white #f4ece6
+   TYPE Unbounded + Manrope
+   LAYOUT laptop: giant name over smoke, countdown panel lower right; phone: name, countdown, CTA stacked */
+:root{color-scheme:dark;--bg:#0b0706;--ink:#f4ece6;--dim:#b9a69b;--ember:#ff4a1c;--flame:#ffb347;--deep:#7a1405;--line:#3a201a;--panel:#140c0a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+nav{position:fixed;top:0;left:0;right:0;z-index:5;padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:14px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:linear-gradient(#0b0706cc,#0b070600)}
+.logo{font:900 20px Unbounded,sans-serif;letter-spacing:-.02em;text-decoration:none;display:flex;align-items:center;gap:10px}
+.logo i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 40% 35%,var(--flame),var(--ember) 55%,var(--deep));box-shadow:0 0 18px var(--ember)}
+nav ul{display:flex;gap:clamp(12px,2.4vw,32px);list-style:none;margin:0;padding:0;font-weight:600;font-size:15px}
+nav ul a{text-decoration:none;color:var(--dim)}nav ul a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:999px;border:0;background:var(--ember);color:#160604;font:800 16px Manrope,sans-serif;text-decoration:none;cursor:pointer;transition:background .2s,transform .2s}
+.btn:hover{background:var(--flame);transform:translateY(-2px)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px #ffffff40}
+.btn.ghost:hover{background:#ffffff14}
+.hero{position:relative;min-height:min(100svh,940px);display:grid;align-items:end;padding-top:120px;padding-bottom:clamp(32px,6vw,72px);overflow:hidden}
+#smoke{position:absolute;inset:0;width:100%;height:100%;filter:blur(6px) saturate(1.2);transform:scale(1.05)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0b070600 55%,#0b0706 100%);pointer-events:none}
+.hgrid{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:end}
+h1{font:900 clamp(72px,17vw,250px)/.85 Unbounded,sans-serif;letter-spacing:-.05em;margin:0 0 20px;color:var(--ink);text-shadow:0 0 60px #ff4a1c80}
+.lead{font-size:clamp(17px,1.6vw,21px);max-width:34em;margin:0 0 28px;color:#f4ece6e6}
+.ctas{display:flex;flex-wrap:wrap;gap:12px}
+.panel{background:#0b0706b3;backdrop-filter:blur(10px);border:1px solid #ffffff1f;border-radius:18px;padding:20px}
+.panel h2{font:600 15px Manrope,sans-serif;color:var(--dim);margin:0 0 12px}
+#led{display:block;width:100%;height:auto}
+.units{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:13px;color:var(--dim);margin-top:8px}
+.price{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #ffffff1f;margin-top:16px;padding-top:14px;font-size:15px}
+.price b{font:700 18px Unbounded,sans-serif;white-space:nowrap}
+section{padding-block:clamp(56px,8vw,120px)}
+h3{font:700 clamp(32px,4.4vw,52px)/1.05 Unbounded,sans-serif;letter-spacing:-.03em;margin:0 0 18px;max-width:15em}
+.sub{color:var(--dim);max-width:40em;margin:0 0 40px;font-size:17px}
+.burn{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:40px;align-items:center}
+.fig{position:relative;min-height:380px;border-radius:20px;background:radial-gradient(ellipse at 50% 90%,#ff4a1c33,#140c0a 70%);border:1px solid var(--line)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.steps{display:grid;gap:22px;margin:0;padding:0;list-style:none}
+.steps li{display:grid;grid-template-columns:44px 1fr;gap:16px;align-items:start}
+.steps b{display:block;font-size:18px;margin-bottom:2px}
+.steps span{color:var(--dim)}
+.ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#ff4a1c22;color:var(--flame);font:900 18px Unbounded,sans-serif}
+.tok{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px;align-items:center}
+#grid{display:grid;grid-template-columns:repeat(20,1fr);gap:5px}
+#grid i{aspect-ratio:1;border-radius:50%;transition:transform .25s,opacity .25s}
+#grid.hl i{opacity:.18}#grid.hl i.on{opacity:1;transform:scale(1.15)}
+.legend{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.legend li{display:grid;grid-template-columns:14px 1fr auto;gap:14px;align-items:center;padding:12px 8px;border-bottom:1px solid var(--line);cursor:default;border-radius:8px}
+.legend li:hover{background:#ffffff0a}
+.legend i{width:14px;height:14px;border-radius:50%}
+.legend em{font-style:normal;color:var(--dim);font-size:14px;display:block}
+.legend b{font:700 20px Unbounded,sans-serif;white-space:nowrap}
+.supply{display:flex;gap:40px;flex-wrap:wrap;margin-top:28px}
+.supply div b{display:block;font:700 clamp(26px,3vw,36px) Unbounded,sans-serif;color:var(--flame);white-space:nowrap}
+.supply div span{color:var(--dim);font-size:14px}
+.road{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:2px solid var(--line);position:relative}
+.road::before{content:"";position:absolute;top:-2px;left:0;width:37%;height:2px;background:linear-gradient(90deg,var(--flame),var(--ember))}
+.road div{padding:28px 24px 0 0;position:relative}
+.road div::before{content:"";position:absolute;top:-8px;left:0;width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid var(--line)}
+.road div.done::before{background:var(--ember);border-color:var(--ember);box-shadow:0 0 14px var(--ember)}
+.road div.now::before{background:var(--flame);border-color:var(--flame);box-shadow:0 0 0 6px #ffb34733;animation:pulse 1.6s infinite}
+.road time{font:700 15px Unbounded,sans-serif;color:var(--flame)}
+.road h4{font-size:20px;margin:8px 0 6px}
+.road p{color:var(--dim);margin:0;font-size:15px}
+@keyframes pulse{50%{box-shadow:0 0 0 12px #ffb34700}}
+.join{position:relative;overflow:hidden;border-radius:28px;padding:clamp(28px,5vw,64px);background:radial-gradient(ellipse at 85% 120%,var(--ember),var(--deep) 45%,#1a0a07 80%);display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:center}
+.join h3{margin:0}
+form{display:flex;flex-wrap:wrap;gap:10px}
+input{flex:1 1 220px;min-height:52px;border-radius:999px;border:1px solid #ffffff40;background:#0b070699;color:var(--ink);padding:0 22px;font:16px Manrope,sans-serif}
+input:focus{outline:2px solid var(--flame);outline-offset:2px}
+.ok{margin:12px 0 0;font-weight:600;color:var(--flame)}
+footer{padding-block:40px calc(40px + env(safe-area-inset-bottom,0px));color:var(--dim);font-size:14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;border-top:1px solid var(--line)}
+@media(max-width:900px){.hgrid,.burn,.tok,.join{grid-template-columns:minmax(0,1fr)}.road{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:32px}.road::before{width:60%}}
+@media(max-width:600px){nav ul{display:none}.road{grid-template-columns:minmax(0,1fr)}.fig{min-height:320px}#grid{gap:3px}.hero{min-height:auto;padding-top:96px}}
+@media(prefers-reduced-motion:reduce){.road div.now::before{animation:none}}
+</style>
+</head>
+<body>
+
+<nav class="pad"><a class="logo" href="#top"><i></i>PYRA</a><ul><li><a href="#burn">Механика</a></li><li><a href="#tokenomics">Токеномика</a></li><li><a href="#roadmap">Дорожная карта</a></li></ul><a class="btn" href="#join" style="min-height:40px;padding:0 18px;font-size:14px">Вайтлист</a></nav>
+
+<header class="hero pad" id="top">
+  <canvas id="smoke"></canvas>
+  <div class="hgrid wrap" style="width:100%">
+    <div>
+      <h1>PYRA</h1>
+      <p class="lead">Монета, которая сгорает от использования. Каждая транзакция сжигает 1% комиссии, поэтому чем активнее сеть, тем меньше остаётся монет.</p>
+      <div class="ctas"><a class="btn" href="#join">Попасть в вайтлист</a><a class="btn ghost" href="#burn">Как работает сжигание</a></div>
+    </div>
+    <div class="panel">
+      <h2>До запуска основной сети · 20 января 2027</h2>
+      <canvas id="led" width="560" height="120" aria-label="Таймер обратного отсчёта"></canvas>
+      <div class="units"><span>дней</span><span>часов</span><span>минут</span><span>секунд</span></div>
+      <div class="price"><span>Цена в пресейле</span><b>0.042 USDT</b></div>
+      <div class="price" style="margin-top:0;border:0;padding-top:6px"><span>Собрано</span><b id="raised">3 180 400 $</b></div>
+    </div>
+  </div>
+</header>
+
+<section class="pad" id="burn"><div class="wrap burn">
+  <div class="fig" id="kiln"></div>
+  <div>
+    <h3>Сеть работает как печь</h3>
+    <p class="sub">Сжигание идёт не по графику и не по решению команды, а от каждого перевода.</p>
+    <ol class="steps">
+      <li><div class="ic">1</div><div><b>Перевод</b><span>Пользователь отправляет PYRA, комиссия равна 1% от суммы.</span></div></li>
+      <li><div class="ic">2</div><div><b>Сжигание</b><span>Половина комиссии уходит на адрес без ключа и навсегда исчезает из обращения.</span></div></li>
+      <li><div class="ic">3</div><div><b>Награда</b><span>Вторая половина достаётся валидаторам, которые держат сеть.</span></div></li>
+    </ol>
+  </div>
+</div></section>
+
+<section class="pad" id="tokenomics"><div class="wrap">
+  <h3>210 миллионов монет, и больше не будет</h3>
+  <p class="sub">Каждая точка — 1% предложения. Наведи на строку, чтобы увидеть долю.</p>
+  <div class="tok">
+    <div id="grid" aria-hidden="true"></div>
+    <div>
+      <ul class="legend" id="legend"></ul>
+      <div class="supply"><div><b>210 000 000</b><span>максимальная эмиссия</span></div><div><b>12 мес.</b><span>блокировка команды</span></div></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="pad" id="roadmap"><div class="wrap">
+  <h3>Дорожная карта</h3>
+  <p class="sub">Сейчас мы на третьем этапе: публичный пресейл открыт до запуска основной сети.</p>
+  <div class="road">
+    <div class="done"><time>Q2 2026</time><h4>Искра</h4><p>Whitepaper, аудит контракта, закрытый раунд.</p></div>
+    <div class="done"><time>Q3 2026</time><h4>Розжиг</h4><p>Тестнет, 40 валидаторов, баг-баунти.</p></div>
+    <div class="now"><time>Q4 2026</time><h4>Пресейл</h4><p>Открытая продажа, вайтлист, листинг на DEX.</p></div>
+    <div><time>Q1 2027</time><h4>Пламя</h4><p>Основная сеть, стейкинг, мост в Ethereum.</p></div>
+  </div>
+</div></section>
+
+<section class="pad" id="join"><div class="wrap join">
+  <h3>Займи место у огня первым</h3>
+  <div>
+    <form id="f"><input id="email" type="email" required placeholder="you@mail.com" aria-label="Email"><button class="btn">Записаться</button></form>
+    <p class="ok" id="ok" hidden></p>
+  </div>
+</div></section>
+
+<footer class="pad"><span>PYRA — вымышленная монета, демо-страница. Не инвестиционное предложение.</span><span>© 2026 PYRA Labs</span></footer>
+
+<script>
+{
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* smoke: fbm value noise rendered small, upscaled */
+const sc=document.getElementById('smoke'),sx=sc.getContext('2d');
+const SW=200,SH=120;sc.width=SW;sc.height=SH;
+const img=sx.createImageData(SW,SH);
+const P=new Uint8Array(512);{let s=7;const p=[...Array(256).keys()];for(let i=255;i>0;i--){s=s*16807%2147483647;const j=s%(i+1);[p[i],p[j]]=[p[j],p[i]]}for(let i=0;i<512;i++)P[i]=p[i&255]}
+const fade=t=>t*t*(3-2*t);
+const noise=(x,y)=>{const X=Math.floor(x),Y=Math.floor(y),fx=fade(x-X),fy=fade(y-Y),a=P[(X&255)+P[Y&255]]/255,b=P[(X+1&255)+P[Y&255]]/255,c=P[(X&255)+P[Y+1&255]]/255,d=P[(X+1&255)+P[Y+1&255]]/255;return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy};
+const pal=[[11,7,6],[60,8,4],[150,22,6],[255,74,28],[255,179,71],[255,236,200]];
+const col=v=>{v=Math.max(0,Math.min(.999,v))*(pal.length-1);const i=Math.floor(v),f=v-i,a=pal[i],b=pal[i+1];return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f]};
+let mx=.7,my=.6;addEventListener('pointermove',e=>{mx=e.clientX/innerWidth;my=e.clientY/innerHeight});
+const frame=t=>{t*=.00012;const d=img.data;let k=0;
+  for(let y=0;y<SH;y++)for(let x=0;x<SW;x++){
+    const u=x/SW,v=y/SH;
+    const q=noise(u*3+t,v*3-t*2)*1.6;
+    let n=0,amp=.5,f=2.2;for(let o=0;o<4;o++){n+=amp*noise(u*f+q+t*1.5,v*f-t*3+q);f*=2;amp*=.5}
+    const dx=u-mx,dy=v-my,glow=Math.exp(-(dx*dx*3+dy*dy*5));
+    const c=col(n*n*1.9*(.35+v*.9)+glow*.25-.05);
+    d[k++]=c[0];d[k++]=c[1];d[k++]=c[2];d[k++]=255}
+  sx.putImageData(img,0,0)};
+let vis=true;const io=new IntersectionObserver(e=>vis=e[0].isIntersecting);io.observe(sc);
+const loop=t=>{if(vis)frame(t);requestAnimationFrame(loop)};
+reduce?frame(4000):requestAnimationFrame(loop);
+
+/* LED countdown */
+const F={0:'01110100011001110101110011000101110',1:'00100011000010000100001000010001110',2:'01110100010000100010001000100011111',3:'11111000100010000010000011000101110',4:'00010001100101010010111110001000010',5:'11111100001111000001000011000101110',6:'00110010001000011110100011000101110',7:'11111000010001000100010000100001000',8:'01110100011000101110100011000101110',9:'01110100011000101111000010001001100',':':'00000011000110000000011000110000000'};
+const led=document.getElementById('led'),lx=led.getContext('2d');
+const target=new Date('2027-01-20T12:00:00Z').getTime();
+const drawLed=()=>{let s=Math.max(0,Math.floor((target-Date.now())/1000));
+  const p=n=>String(n).padStart(2,'0');
+  const txt=p(Math.min(99,Math.floor(s/86400)))+':'+p(Math.floor(s%86400/3600))+':'+p(Math.floor(s%3600/60))+':'+p(s%60);
+  const cols=txt.length*6-1,c=led.width/cols,r=c*.36;
+  lx.clearRect(0,0,led.width,led.height);const oy=(led.height-c*7)/2;
+  [...txt].forEach((ch,i)=>{const g=F[ch];for(let y=0;y<7;y++)for(let x=0;x<5;x++){const on=g[y*5+x]==='1';
+    lx.beginPath();lx.arc((i*6+x+.5)*c,oy+(y+.5)*c,r,0,7);
+    lx.fillStyle=on?'#ff6a2a':'#2a1510';lx.shadowBlur=on?8:0;lx.shadowColor='#ff4a1c';lx.fill()}})};
+drawLed();setInterval(drawLed,1000);
+
+/* raised ticker */
+let raised=3180400;const re=document.getElementById('raised');
+if(!reduce)setInterval(()=>{raised+=Math.floor(Math.random()*900);re.textContent=raised.toLocaleString('ru-RU')+' $'},2200);
+
+/* kiln diagram */
+const kiln=document.getElementById('kiln');
+const drawKiln=()=>{const W=kiln.clientWidth,H=kiln.clientHeight,cx=W/2,fy=H*.62,R=Math.min(W,H)*.2;
+  const tx=W*.14,ty=H*.22,vx=W*.86,vy=H*.22;
+  kiln.innerHTML=`<svg viewBox="0 0 ${W} ${H}">
+  <defs><radialGradient id="fl" cx=".5" cy=".7" r=".6"><stop offset="0" stop-color="#ffecc8"/><stop offset=".35" stop-color="#ffb347"/><stop offset=".7" stop-color="#ff4a1c"/><stop offset="1" stop-color="#7a1405" stop-opacity="0"/></radialGradient></defs>
+  <path id="p1" d="M${tx} ${ty+30} C ${tx} ${fy}, ${cx-R*2} ${fy}, ${cx-R*.6} ${fy}" fill="none" stroke="#ff4a1c" stroke-width="2" stroke-dasharray="4 7"/>
+  <path id="p2" d="M${cx+R*.6} ${fy-R*.3} C ${cx+R*2} ${fy-R}, ${vx} ${fy}, ${vx} ${vy+30}" fill="none" stroke="#ffb347" stroke-width="2" stroke-dasharray="4 7"/>
+  <circle cx="${cx}" cy="${fy}" r="${R*1.6}" fill="url(#fl)"/>
+  ${[0,1,2].map(i=>`<circle cx="${cx}" cy="${fy}" r="${R*(1+i*.35)}" fill="none" stroke="#ffb347" stroke-opacity="${.5-i*.15}" stroke-width="1.5"/>`).join('')}
+  <text x="${cx}" y="${fy+5}" text-anchor="middle" font-family="Unbounded" font-weight="700" font-size="16" fill="#160604">BURN 0.5%</text>
+  <g font-family="Manrope" font-size="14" fill="#f4ece6">
+   <rect x="${tx-50}" y="${ty-22}" width="100" height="52" rx="12" fill="#140c0a" stroke="#ff4a1c"/><text x="${tx}" y="${ty+1}" text-anchor="middle" font-weight="800">Перевод</text><text x="${tx}" y="${ty+19}" text-anchor="middle" fill="#b9a69b">1% комиссия</text>
+   <rect x="${vx-50}" y="${vy-22}" width="100" height="52" rx="12" fill="#140c0a" stroke="#ffb347"/><text x="${vx}" y="${vy+1}" text-anchor="middle" font-weight="800">Валидатор</text><text x="${vx}" y="${vy+19}" text-anchor="middle" fill="#b9a69b">награда 0.5%</text>
+   <text x="${cx}" y="${H-24}" text-anchor="middle" fill="#b9a69b">Сожжено в тестнете: 1 284 990 PYRA</text>
+  </g>
+  ${reduce?'':`<circle r="7" fill="#ffb347"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle><circle r="6" fill="#ff4a1c"><animateMotion dur="2.6s" begin="1.3s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle>`}
+  </svg>`};
+const ro=new ResizeObserver(drawKiln);ro.observe(kiln);
+
+/* tokenomics */
+const T=[['Пресейл','публичная продажа, без блокировки',30,'#ff4a1c'],['Экосистема','гранты и ликвидность',25,'#ffb347'],['Стейкинг','награды валидаторам за 8 лет',20,'#c2310f'],['Команда','блокировка 12 мес., затем 24 мес. разблокировки',15,'#f4ece6'],['Резерв','мультиподпись 4 из 7',10,'#6b4a3f']];
+const grid=document.getElementById('grid'),leg=document.getElementById('legend');
+grid.innerHTML=T.map((t,k)=>Array(t[2]).fill(`<i data-k="${k}" style="background:${t[3]}"></i>`).join('')).join('');
+leg.innerHTML=T.map((t,k)=>`<li data-k="${k}"><i style="background:${t[3]}"></i><div><b style="font:700 16px Manrope">${t[0]}</b><em>${t[1]}</em></div><b>${t[2]}%</b></li>`).join('');
+leg.querySelectorAll('li').forEach(li=>{li.onmouseenter=()=>{grid.classList.add('hl');grid.querySelectorAll('i').forEach(d=>d.classList.toggle('on',d.dataset.k===li.dataset.k))};li.onmouseleave=()=>grid.classList.remove('hl')});
+
+/* waitlist */
+const n=1847+Math.floor(Math.random()*40);
+document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();const ok=document.getElementById('ok');ok.textContent='Готово: ты в списке под номером '+n.toLocaleString('ru-RU')+'. Это демо, письмо никуда не уйдёт.';ok.hidden=false;e.target.reset()});
+}
+</script>
+</body>
+</html>
