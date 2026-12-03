@@ -931,42 +931,122 @@ function spawnGirl(){
 }
 
 /* ---------- drawing ---------- */
+/* ---------- reactions: short comic lines and timed effects ---------- */
+const anim = g => g.anim || (g.anim = {shock:0, hop:0, turn:0, say:null, sayT:0, land:0});
+function sayG(g, txt, dur=1.4){ const a = anim(g); a.say = txt; a.sayT = dur; }
+function tickAnim(g, dt){
+  const a = anim(g);
+  a.shock = Math.max(0, a.shock - dt); a.hop = Math.max(0, a.hop - dt); a.turn = Math.max(0, a.turn - dt);
+  if(a.sayT > 0){ a.sayT -= dt; if(a.sayT <= 0) a.say = null; }
+}
+
+/* ---------- drawing ---------- */
 function drawGirl(g, mode){
   const sp = SPR[g.char.id]; if(!sp || !sp.graded) return;
-  const d = sp.d, S = g.s;
+  const d = sp.d, S = g.s, a = anim(g);
   const k = 160*S / d.fig;                 // the figure is GIRL_H tall at her depth
   const w = d.fw*k, h = d.fh*k;
+  const st = g.state, tired = st==='hooked' && g.stamina <= 0, burst = st==='hooked' && g.burstOn > 0;
   let frame = 0;
   if(mode==='walk' || mode==='run') frame = Math.floor(g.walk / 1.25) % 4;
+  if(tired) frame = Math.floor(g.walk / 2.4) % 4;
   const laneY = g.groundY ?? g.y;
-  // contact shadow
+
+  // pose: lean, squash, hop, jitter
+  let rot = 0, sx = 1, sy = 1, yo = 0, xo = 0;
+  if(st==='inspect'){ rot = .07; sx = 1.03; sy = .95; }                       // crouches over the bait
+  if(a.hop > 0) yo -= Math.sin(a.hop/.25*Math.PI)*9*S;                       // little hop on every nibble
+  if(st==='take' || st==='flee'){ rot = .16; }                               // dashes off, leaning in
+  if(st==='hooked'){
+    rot = tired ? .03 : .11 + Math.sin(t*7 + g.phase)*.03;
+    if(burst){ rot += Math.sin(t*34)*.07; xo = Math.sin(t*41)*3*S; }       // thrashing on a sprint
+    if(tired){ yo += Math.sin(t*3)*2*S; }
+  }
+  if(a.shock > 0){ const q = a.shock/.7; sy *= 1 + .12*q; sx *= 1 - .08*q; yo -= q*14*S; } // jumps out of her skin
+  if(a.turn > 0){ sx *= 1 - a.turn*2.2; }                                    // quick squash when she switches direction
+  if(st==='landing'){ const u = clamp(g.landT/.45, 0, 1); yo -= u*u*H*.35; rot = Math.sin(t*16)*.2*u; sx *= 1 + u*.25; sy *= 1 + u*.25; }
+
+  // contact shadow (stays on the ground, shrinks as she leaves it)
+  const lift = clamp(-yo/(60*S), 0, 1);
   const sg = ctx.createRadialGradient(g.x, laneY+1, 1, g.x, laneY+1, 26*S);
-  sg.addColorStop(0,'rgba(5,2,10,.55)'); sg.addColorStop(1,'rgba(5,2,10,0)');
-  ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(g.x, laneY+1, 26*S, 5*S, 0, 0, 7); ctx.fill();
+  sg.addColorStop(0,`rgba(5,2,10,${.55*(1-lift*.6)})`); sg.addColorStop(1,'rgba(5,2,10,0)');
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(g.x, laneY+1, 26*S*(1-lift*.4), 5*S, 0, 0, 7); ctx.fill();
+  // speed lines and dust behind a running girl
+  if(st==='take' || st==='flee' || (st==='hooked' && !tired)){
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineCap = 'round';
+    for(let i=0;i<4;i++){
+      const yy = laneY - (40 + i*28)*S, len = (30 + ((i*37 + Math.floor(t*12)) % 20))*S;
+      const x0 = g.x - g.dir*(30 + i*6)*S;
+      ctx.lineWidth = Math.max(1, 2.2*S); ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x0 - g.dir*len, yy); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(220,200,230,.35)';
+    for(let i=0;i<3;i++){ const ph = (t*3 + i/3) % 1; ctx.globalAlpha = 1 - ph; ctx.beginPath(); ctx.arc(g.x - g.dir*(18 + ph*40)*S, laneY - ph*10*S, (5 + ph*10)*S, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
   // legendary aura
   if(g.tier === 3){
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const R = 110*S, cy = g.y - 90*S, gr = ctx.createRadialGradient(g.x, cy, 4, g.x, cy, R);
+    const R = 110*S, cy = g.y - 90*S + yo, gr = ctx.createRadialGradient(g.x, cy, 4, g.x, cy, R);
     gr.addColorStop(0, alpha(g.leg.accent, .3 + .1*Math.sin(t*4))); gr.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = gr; ctx.fillRect(g.x-R, cy-R, R*2, R*2);
     ctx.fillStyle = '#fff6d0';
-    for(let i=0;i<6;i++){ const a = t*1.2 + i*1.05, rr = 70*S + Math.sin(t*3+i)*10*S; ctx.globalAlpha = .5+.5*Math.sin(t*5+i); ctx.fillRect(g.x + Math.cos(a)*rr*.55, cy + Math.sin(a)*rr, 2.4, 2.4); }
+    for(let i=0;i<6;i++){ const an = t*1.2 + i*1.05, rr = 70*S + Math.sin(t*3+i)*10*S; ctx.globalAlpha = .5+.5*Math.sin(t*5+i); ctx.fillRect(g.x + Math.cos(an)*rr*.55, cy + Math.sin(an)*rr, 2.4, 2.4); }
     ctx.restore();
   }
   ctx.save();
-  ctx.translate(g.x, laneY);
-  if(mode==='look') ctx.rotate(g.dir*.04);
-  ctx.scale(g.dir, 1);
-  const sx = frame*d.fw;
+  ctx.translate(g.x + xo, laneY + yo);
+  ctx.rotate(g.dir*rot);
+  ctx.scale(g.dir*sx, sy);
+  const fx = frame*d.fw;
   if(g.tier > 0){
-    // rarity glow
     ctx.shadowColor = g.tier===3 ? `hsl(${40 + Math.sin(t*3)*12},100%,${58+Math.sin(t*5)*8}%)` : GLOW[g.tier];
     ctx.shadowBlur = Math.max(6, 14*S) * (ctx.getTransform().a > 0 ? Math.abs(ctx.getTransform().a) : 1);
-    ctx.drawImage(sp.graded, sx, 0, d.fw, d.fh, -d.cx*k, -d.foot*k, w, h);
+    ctx.drawImage(sp.graded, fx, 0, d.fw, d.fh, -d.cx*k, -d.foot*k, w, h);
     ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
   }
-  ctx.drawImage(sp.graded, sx, 0, d.fw, d.fh, -d.cx*k, -d.foot*k, w, h);
-  // warm rim from the street lamps on her front edge
+  ctx.drawImage(sp.graded, fx, 0, d.fw, d.fh, -d.cx*k, -d.foot*k, w, h);
+  ctx.restore();
+
+  // manga effects around the head
+  const hx = g.x + xo + g.dir*6*S, hy = laneY + yo - 150*S;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if(a.shock > 0){                                   // surprise lines
+    ctx.strokeStyle = `rgba(20,12,24,${a.shock/.7})`; ctx.lineWidth = Math.max(1.5, 3*S);
+    for(let i=0;i<7;i++){ const an = -Math.PI*.95 + i*Math.PI*.15; ctx.beginPath(); ctx.moveTo(hx + Math.cos(an)*26*S, hy + Math.sin(an)*26*S); ctx.lineTo(hx + Math.cos(an)*40*S, hy + Math.sin(an)*40*S); ctx.stroke(); }
+  }
+  if(burst){                                         // anger vein
+    const vx = hx + g.dir*18*S, vy = hy - 14*S, r = 7*S;
+    ctx.strokeStyle = '#e0303a'; ctx.lineWidth = Math.max(1.5, 2.6*S);
+    for(let i=0;i<4;i++){ const an = i*Math.PI/2 + Math.PI/4; ctx.beginPath(); ctx.arc(vx + Math.cos(an)*r, vy + Math.sin(an)*r, r*.7, an + Math.PI*.75, an + Math.PI*1.25); ctx.stroke(); }
+  }
+  if(st==='hooked' && g.stamina < 55 && !tired){     // sweat drop
+    const dx = hx - g.dir*16*S, dy = hy - 6*S + ((t*30) % 10)*S*.6;
+    ctx.fillStyle = '#9fd8ff'; ctx.strokeStyle = '#120c16'; ctx.lineWidth = Math.max(1, 1.6*S);
+    ctx.beginPath(); ctx.moveTo(dx, dy - 9*S); ctx.quadraticCurveTo(dx + 6*S, dy, dx, dy + 4*S); ctx.quadraticCurveTo(dx - 6*S, dy, dx, dy - 9*S); ctx.fill(); ctx.stroke();
+  }
+  if(tired){                                         // dizzy stars
+    for(let i=0;i<3;i++){
+      const an = t*4 + i*2.1, sx2 = hx + Math.cos(an)*22*S, sy2 = hy - 26*S + Math.sin(an)*6*S, r = 5*S;
+      ctx.fillStyle = '#ffd23f'; ctx.strokeStyle = '#120c16'; ctx.lineWidth = Math.max(1, 1.2*S);
+      ctx.beginPath(); for(let j=0;j<10;j++){ const rr = j%2 ? r*.45 : r, aa = -Math.PI/2 + j*Math.PI/5; ctx.lineTo(sx2 + Math.cos(aa)*rr, sy2 + Math.sin(aa)*rr); } ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+  }
+  ctx.restore();
+  if(a.say) drawSpeech(hx + g.dir*10*S, hy - 34*S, a.say, Math.min(1, a.sayT*3), S);
+}
+
+// comic speech bubble with an ink outline and a tail
+function drawSpeech(x, y, txt, op, S){
+  const fs = clamp(15*S, 11, 22);
+  ctx.save(); ctx.globalAlpha = op;
+  ctx.font = `900 ${fs}px Nunito, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(txt).width + fs*1.2, h = fs*1.7;
+  const bx = clamp(x, w/2 + 6, W - w/2 - 6), by = Math.max(h/2 + 6, y);
+  ctx.fillStyle = '#fff8ec'; ctx.strokeStyle = '#120c16'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.roundRect(bx - w/2, by - h/2, w, h, h/2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx - fs*.3, by + h/2 - 1); ctx.lineTo(bx - fs*.1 - (bx - x)*.3, by + h/2 + fs*.7); ctx.lineTo(bx + fs*.3, by + h/2 - 1); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(bx - fs*.3, by + h/2); ctx.lineTo(bx - fs*.1 - (bx - x)*.3, by + h/2 + fs*.7); ctx.lineTo(bx + fs*.3, by + h/2); ctx.stroke();
+  ctx.fillStyle = '#120c16'; ctx.fillText(txt, bx, by + 1);
   ctx.restore();
 }
 
@@ -1865,12 +1945,14 @@ function reelIn(){
 
 /* ---------- the bite ---------- */
 function early(){
+  if(rod.girl){ anim(rod.girl).shock = .5; sayG(rod.girl, pick(['?!','Ой!','Фу, рыбак!'])); }
   floaters.push({x:W/2, y:H*.5, txt:'Рано!', col:'#ff5a4f', life:1, size:26});
   flee(rod.girl, 'Дёрнул на ложной поклёвке — спугнул');
   beep(300,200,.15,'square',.05);
 }
 function startTake(g){
   g.state = 'take'; g.dir = g.skater ? g.dir : (Math.random()<.5 ? 1 : -1);
+  anim(g).shock = .35; sayG(g, pick(['Моё!','Хап!','Ням!','Беру!']), 1.1);
   rod.phase = 'take'; rod.takeT = 0; rod.jitter = 1.3; shake = 7;
   ptr.swiped = false; ptr.x0 = ptr.x; ptr.t0 = performance.now();
   beep(180,90,.18,'sawtooth',.1);
@@ -1890,7 +1972,8 @@ function strikeSwipe(s){
 function hookGirl(g, perfect){
   g.bait = bait;
   useBait();
-  g.state = 'hooked'; g.perfect = perfect; g.depth = depthK(g.Z);
+  g.state = 'hooked'; g.perfect = perfect; g.depth = depthK(g.Z); g.saidTired = false;
+  anim(g).shock = .7; sayG(g, pick(['Эй!','Ай!','Что?!','Отпусти!']), 1.3);
   g.skaterWas = g.skater; g.skater = false;
   g.stamina = perfect ? 60 : 100; g.pullDir = g.dir; g.switchT = rnd(1.1, 2.3); g.burstOn = 0;
   rod.phase = 'fight'; rod.tension = 30; rod.slack = 0; rod.bait = null;
@@ -1904,13 +1987,15 @@ function hookGirl(g, perfect){
 }
 function flee(g, msg){
   if(!g) return;
+  const was = g.state;
   g.state = 'flee'; g.cool = 99; g.burstOn = 0;
   if(g.skaterWas){ g.skater = true; g.skaterWas = false; }
   g.dir = Math.sign(g.X) || 1;
   if(rod.girl === g){
     rod.girl = null;
-    if(rod.phase==='take' || rod.phase==='fight'){ rod.phase = 'aim'; rod.bait = null; rod.tension = 0; }
+    if(rod.phase==='take' || rod.phase==='fight' || rod.phase==='landing'){ rod.phase = 'aim'; rod.bait = null; rod.tension = 0; }
   }
+  if(was==='hooked' || was==='take' || was==='landing') sayG(g, pick(['Пф!','Неудачник!','Пока-пока!','Хмф!']), 1.6);
   breakCombo();
   if(msg) toast(msg, true);
 }
@@ -1981,12 +2066,16 @@ function update(dt){
     }
   } else if(rod.phase==='fight'){
     fight(dt, P);
+  } else if(rod.phase==='landing' && rod.girl){
+    rod.girl.landT += dt; reelAngle += dt*20;
+    if(rod.girl.landT >= .45) land(rod.girl);
   }
 
   // walkers
   for(const w of walkers){
     if(w.kind==='pigeon'){ updatePigeon(w, dt); continue; }
     const g = w;
+    tickAnim(g, dt);
     if(g.cool > 0 && g.state!=='flee') g.cool -= dt;
     if(g.state==='walk' || g.state==='flee'){
       if(g.state==='flee'){ g.X += g.dir*2.3*rush()*dt; }
@@ -2011,7 +2100,7 @@ function update(dt){
       g.timer -= dt;
       if(g.timer <= 0){
         if(g.feints > 0){
-          g.feints--; g.timer = rnd(.6, 1.4); rod.jitter = .55;
+          g.feints--; g.timer = rnd(.6, 1.4); rod.jitter = .55; anim(g).hop = .25;
           const p = proj(rod.bait.X, rod.bait.Z);
           floaters.push({x:p.x+rnd(-10,10), y:p.y-14, txt:'тык', col:'#c9d4f0', life:.6, size:13});
           beep(320,300,.05,'square',.05);
@@ -2054,9 +2143,9 @@ function fight(dt, P){
   const g = rod.girl, B = BAIT[g.bait] || BAIT.energy;
   // her side-to-side runs, with sprints
   g.switchT -= dt;
-  if(g.switchT <= 0){ g.pullDir *= -1; g.switchT = rnd(1.1, 2.4); rod.jitter = .4; }
+  if(g.switchT <= 0){ g.pullDir *= -1; g.switchT = rnd(1.1, 2.4); rod.jitter = .4; anim(g).turn = .15; }
   if(g.burstOn > 0) g.burstOn -= dt;
-  else if(Math.random() < dt*(.25 + RAR.indexOf(g.rarity)*.12)){ g.burstOn = rnd(.4,.8); beep(160,120,.12,'sawtooth',.04); }
+  else if(Math.random() < dt*(.25 + RAR.indexOf(g.rarity)*.12)){ g.burstOn = rnd(.4,.8); beep(160,120,.12,'sawtooth',.04); if(Math.random() < .5) sayG(g, pick(['Не дамся!','Ррр!','Пусти!','Ни за что!']), 1); }
   const tired = g.stamina <= 0;
   const pull = g.rarity.str * P.pullK * (.6 + .4*(Math.sin(t*2.3+g.phase)*.5+.5)) * (g.burstOn>0 ? 1.8 : 1) * (tired ? .35 : 1);
   // your rod direction: keys or pointer position
@@ -2075,6 +2164,7 @@ function fight(dt, P){
   g.X += g.pullDir*pull*(correct ? .35 : 1.2)*dt;
   if(Math.abs(g.X) > X_MAX){ g.X = Math.sign(g.X)*X_MAX; g.pullDir = -Math.sign(g.X); }
   g.stamina = Math.max(0, g.stamina - dt*(correct ? (holding ? 15 : 9) : 1.5));
+  if(g.stamina <= 0 && !g.saidTired){ g.saidTired = true; sayG(g, pick(['Ладно-ладно…','Всё, сдаюсь','Устала…']), 1.6); }
   g.dir = g.pullDir; g.walk += dt*(tired ? 4 : 9);
   rod.tension += (target - rod.tension)*Math.min(1, dt*4);
   if(!holding && rod.tension < 8) rod.slack += dt; else rod.slack = Math.max(0, rod.slack - dt*2);
@@ -2089,7 +2179,8 @@ function fight(dt, P){
   } else if(g.Z > Z_END - .8){
     flee(g, `${g.name} убежала в «Подвал»`);
   } else if(g.Z <= Z_NEAR + .15){
-    land(g);
+    g.state = 'landing'; g.landT = 0; rod.phase = 'landing';      // she's yanked up to you before the card
+    sayG(g, pick(['Ааа!','Ой-ой!','Поймал?!']), .7); beep(400,1200,.35,'triangle',.08);
   }
 }
 
@@ -2118,15 +2209,37 @@ function land(g){
   hud();
 }
 
-let cardTimer = 0;
+let cardTimer = 0, cardGirl = null, cardT = 0;
+// the caught girl celebrates on her card: hops, spins round, hearts and sparkles float up
+function drawCard(){
+  if(!cardGirl || $('catch').hidden) return;
+  const c = $('catchCv'), r = Math.min(2, window.devicePixelRatio||1), w = 150, h = 210;
+  if(c.width !== w*r){ c.width = w*r; c.height = h*r; }
+  const x = c.getContext('2d'); x.setTransform(r,0,0,r,0,0);
+  const bg = x.createLinearGradient(0,0,0,h); bg.addColorStop(0,'#2a1c44'); bg.addColorStop(1,'#7a3550');
+  x.fillStyle = bg; x.fillRect(0,0,w,h);
+  const col = cardGirl.rarity.col;
+  for(let i=0;i<7;i++){
+    const yy = h + 10 - ((cardT*45 + i*31) % (h + 30)), xx = 14 + (i*41) % 122 + Math.sin(cardT*3 + i)*6, s2 = 4 + (i%3)*2;
+    x.globalAlpha = .75; x.fillStyle = i%2 ? '#ff7ab8' : col;
+    x.beginPath(); x.moveTo(xx, yy + s2); x.bezierCurveTo(xx - s2*1.6, yy, xx - s2*.8, yy - s2*1.2, xx, yy - s2*.3); x.bezierCurveTo(xx + s2*.8, yy - s2*1.2, xx + s2*1.6, yy, xx, yy + s2); x.fill();
+  }
+  x.globalAlpha = 1;
+  const fade = Math.max(.35, 1 - cardT/2.5), hop = Math.abs(Math.sin(cardT*7))*16*fade;
+  const copy = Object.assign({}, cardGirl, {x: w/2, y: h - 10 - hop, groundY: h - 10, s: 1.2, dir: Math.floor(cardT*1.4) % 2 ? -1 : 1,
+    walk: cardT*9, state: 'card', anim: {shock: hop < 2 ? .2 : 0, hop: 0, turn: 0, say: null, sayT: 0}});
+  ctx = x; drawGirl(copy, hop > 4 ? 'walk' : 'stand'); ctx = mainCtx;
+  x.fillStyle = '#fff6d0';
+  for(let i=0;i<5;i++){ const an = cardT*2 + i*1.25, rr = 52 + Math.sin(cardT*4 + i)*6; x.globalAlpha = .5 + .5*Math.sin(cardT*6 + i); x.fillRect(w/2 + Math.cos(an)*rr - 1.5, 105 + Math.sin(an)*rr*1.3 - 1.5, 3, 3); }
+  x.globalAlpha = 1;
+}
 function showCatchCard(g, pts, extra){
   const c = $('catchCv'), r = Math.min(2, window.devicePixelRatio||1), w = 150, h = 210;
   c.width = w*r; c.height = h*r;
   const x = c.getContext('2d'); x.setTransform(r,0,0,r,0,0);
   const bg = x.createLinearGradient(0,0,0,h); bg.addColorStop(0,'#2a1c44'); bg.addColorStop(1,'#7a3550');
   x.fillStyle = bg; x.fillRect(0,0,w,h);
-  const copy = Object.assign({}, g, {x: w/2, y: h - 8, groundY: h - 8, s: 1.2, dir: 1, rarity: g.rarity, walk: 0});
-  ctx = x; drawGirl(copy, 'stand'); ctx = mainCtx;
+  cardGirl = g; cardT = 0; drawCard();
   $('catch').style.setProperty('--rc', g.rarity.col);
   $('catchTxt').innerHTML = `<span class="tag" style="background:${g.rarity.col}">${g.rarity.n}</span><b>${g.leg ? g.leg.title+' '+g.name : g.name}</b> <em>+${pts}</em>
     <div>${g.char.look}</div>${extra ? `<small>${extra}</small>` : ''}<q>${pick(QUOTES)}</q>`;
@@ -2202,7 +2315,7 @@ function render(){
   } else if(rod.phase==='wait' && rod.bait){
     const p = proj(rod.bait.X, rod.bait.Z);
     drawLineFP(tip, {x:p.x, y:p.y-4}, rod.girl && rod.girl.state==='inspect' ? 10 : 0);
-  } else if((rod.phase==='take' || rod.phase==='fight') && rod.girl){
+  } else if((rod.phase==='take' || rod.phase==='fight' || rod.phase==='landing') && rod.girl){
     drawLineFP(tip, handAnchor(rod.girl), rod.phase==='take' ? 70 : rod.tension);
   }
   if(rod.phase==='aim' || rod.phase==='charge') drawReticle(rod.aim, rod.phase==='charge' ? rod.acc : .5, rod.phase==='charge');
@@ -2235,6 +2348,7 @@ function frame(now){
     if(state !== 'pause') update(dt);
     if(state==='play') hud();
     render();
+    cardT += dt; drawCard();
   }catch(err){ console.error(err); }
 }
 requestAnimationFrame(frame);
