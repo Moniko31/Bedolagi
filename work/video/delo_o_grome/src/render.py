@@ -25,8 +25,12 @@ ease = lambda x: 0.5 - 0.5 * math.cos(math.pi * clamp(x))
 TM = json.load(open("audio/vo.timings.json"))
 LINES, TOTAL = TM["lines"], TM["duration"]
 def at(i, frag=None, frac=0.0):
-    """Время фрагмента внутри реплики i (по доле символов)."""
+    """Время начала фрагмента в реплике i: точно по таймингам слов из модели, иначе по доле символов."""
     L = LINES[i]; txt = L["text"]
+    if frag and L.get("words"):
+        w0 = re.findall(r"[а-яё]+", frag.lower())[0]
+        for w, t0, t1 in L["words"]:
+            if w == w0: return t0
     p = txt.find(frag) / max(1, len(txt)) if frag else frac
     return L["start"] + (L["end"] - L["start"]) * p
 def speaker(t):
@@ -40,7 +44,7 @@ with wave.open("audio/vo.raw.wav" if os.path.exists("audio/vo.raw.wav") else "au
     a = np.frombuffer(raw, dtype=np.int16 if w.getsampwidth() == 2 else np.int32).astype(np.float32)
     if w.getnchannels() > 1: a = a.reshape(-1, w.getnchannels()).mean(1)
 hop = sr // FPS
-ENV = np.array([np.sqrt(np.mean(a[i * hop:(i + 1) * hop] ** 2) + 1e-9) for i in range(n // hop + 1)])
+ENV = np.array([np.sqrt(np.mean(a[i * hop:(i + 1) * hop] ** 2) + 1e-9) for i in range(max(1, len(a) // hop))])
 ENV = np.clip(ENV / np.percentile(ENV, 95), 0, 1)
 def mouth(t, who):
     if speaker(t) != who: return 0.0
@@ -305,7 +309,7 @@ def S5(cv, t):  # считаем секунды
 
 def S6(cv, t):  # разоблачение: картина за спиной
     t0 = LINES[5]["start"]
-    tr = at(5, "заняты")
+    tr = at(5, "картиной")
     cv.rect(-10, -10, W + 10, H + 10, WALL, w=0)
     cv.rect(-10, 1400, W + 10, H + 10, FLOOR, w=0)
     k = ease((t - tr) / 0.5)
